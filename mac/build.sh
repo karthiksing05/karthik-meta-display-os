@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the ClaudeProd menu bar app ("Claude Productivity For Meta Display") and install it in ~/Applications.
+# Build the VibeProd menu bar app ("Vibe Productivity For Meta Display") and install it in ~/Applications.
 #
 #   npm run app            build, install, open
 #   npm run app -- --no-open
@@ -10,9 +10,10 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/mac/build"
-APP="$OUT/ClaudeProd.app"
-DEST="$HOME/Applications/ClaudeProd.app"
-OLD="$HOME/Applications/Claude Shell.app"   # its name before the rename
+APP="$OUT/VibeProd.app"
+DEST="$HOME/Applications/VibeProd.app"
+OLD="$HOME/Applications/Claude Shell.app"   # its names before the renames
+OLD2="$HOME/Applications/ClaudeProd.app"
 OPEN=1
 [ "${1:-}" = "--no-open" ] && OPEN=0
 
@@ -44,8 +45,8 @@ cat > "$APP/Contents/Info.plist" <<EOF
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>ClaudeProd</string>
-  <key>CFBundleDisplayName</key><string>Claude Productivity For Meta Display</string>
+  <key>CFBundleName</key><string>VibeProd</string>
+  <key>CFBundleDisplayName</key><string>Vibe Productivity For Meta Display</string>
   <key>CFBundleIdentifier</key><string>dev.claudeshell.menubar</string>
   <key>CFBundleExecutable</key><string>ClaudeShell</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
@@ -70,7 +71,7 @@ mkdir -p "$HOME/Applications"
 pgrep -f "Contents/MacOS/ClaudeShell" >/dev/null && OPEN=1
 osascript -e 'tell application id "dev.claudeshell.menubar" to quit' >/dev/null 2>&1 || true
 sleep 1
-rm -rf "$DEST" "$OLD"
+rm -rf "$DEST" "$OLD" "$OLD2"
 cp -R "$APP" "$DEST"
 # Make Finder / Launchpad pick up the new icon.
 touch "$DEST"
@@ -78,7 +79,7 @@ touch "$DEST"
 
 if [ "$OPEN" = 1 ]; then
   open "$DEST"
-  say "ClaudeProd is in your menu bar (the rainbow asterisk)."
+  say "VibeProd is in your menu bar (the rainbow asterisk)."
 else
   say "Built: $DEST"
 fi

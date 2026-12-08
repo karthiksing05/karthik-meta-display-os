@@ -103,7 +103,7 @@ function remote(target: string, remove: boolean) {
     if (!remove) (console.error('SHELL_TOKEN or PUBLIC_URL has unexpected characters.'), process.exit(1));
   }
   const hook = `#!/bin/sh
-# ClaudeProd: forwards Claude Code hook events on this machine to your relay (${url}).
+# VibeProd: forwards Claude Code hook events on this machine to your relay (${url}).
 # Installed from your Mac with: npm run hooks -- remote <this machine>   (undo: remote-remove)
 [ -n "$CLAUDE_SHELL_OWNED" ] && exit 0
 curl -sf -m "\${1:-3}" -X POST -H 'content-type: application/json' -H 'x-shell-token: ${token}' \\
@@ -136,7 +136,7 @@ if h: s['hooks'] = h
 else: s.pop('hooks', None)
 os.makedirs(os.path.dirname(p), exist_ok=True)
 open(p, 'w').write(json.dumps(s, indent=2) + '\\n')
-print('ClaudeProd hooks ' + ('removed' if REMOVE else 'installed') + ' in ' + p)
+print('VibeProd hooks ' + ('removed' if REMOVE else 'installed') + ' in ' + p)
 `;
   const sh = remove
     ? `set -e\nrm -f ~/.claude-shell/hook.sh\npython3 - <<'PY'\n${py}\nPY\n`
@@ -171,7 +171,7 @@ if (cmd === 'remote' || cmd === 'remote-remove') {
     (s.hooks[ev] ??= []).push(entry);
   }
   write(s);
-  console.log(`Installed ClaudeProd hooks for: ${Object.keys(EVENTS).join(', ')}`);
+  console.log(`Installed VibeProd hooks for: ${Object.keys(EVENTS).join(', ')}`);
   console.log(`  settings: ${SETTINGS}  (backup: settings.json.bak-claude-shell)`);
   console.log(`  script:   ${HOOK}`);
   console.log('Sessions you start from now on show up live on the lens. Already-open sessions pick');
@@ -179,7 +179,7 @@ if (cmd === 'remote' || cmd === 'remote-remove') {
 } else if (cmd === 'remove') {
   write(strip(read()));
   fs.rmSync(HOOK, { force: true });
-  console.log('Removed the ClaudeProd hooks. Your other settings are unchanged.');
+  console.log('Removed the VibeProd hooks. Your other settings are unchanged.');
 } else {
   const on = installed(read());
   console.log(on.length ? `Installed for: ${on.join(', ')}` : 'Not installed. Run: npm run hooks -w relay -- install');

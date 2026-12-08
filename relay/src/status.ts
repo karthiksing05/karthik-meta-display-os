@@ -101,7 +101,7 @@ const agoWords = (ms: number) => {
 };
 
 const ASK =
-  'Status check from ClaudeProd (I am reading on my glasses). Answer from what you already know; ' +
+  'Status check from VibeProd (I am reading on my glasses). Answer from what you already know; ' +
   "don't use any tools and don't change anything. In 2-4 plain sentences, no markdown: what you're working on " +
   'and how far along it is, what is done, what is next, and anything blocking or needing the user.';
 const ASK_TIMEOUT_MS = 90_000;

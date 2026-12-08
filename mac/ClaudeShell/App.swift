@@ -78,7 +78,7 @@ struct ClaudeShellApp: App {
         }
         .windowResizability(.contentSize)
 
-        Window("ClaudeProd checkup", id: "doctor") {
+        Window("VibeProd checkup", id: "doctor") {
             DoctorWindow().environmentObject(relay)
         }
     }
@@ -116,7 +116,7 @@ struct Panel: View {
         HStack(spacing: 10) {
             Image(nsImage: Icon.appIcon(size: 40)).resizable().frame(width: 40, height: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text("ClaudeProd").font(.system(.headline, design: .monospaced))
+                Text("VibeProd").font(.system(.headline, design: .monospaced))
                 Text(phaseLabel).font(.caption).foregroundStyle(phaseColor)
             }
             Spacer()
@@ -223,7 +223,7 @@ struct Panel: View {
     private var settings: some View {
         VStack(alignment: .leading, spacing: 6) {
             row("Start the relay when the app opens", $relay.autoStart)
-            row("Open ClaudeProd at login", Binding(get: { relay.launchAtLogin }, set: { relay.setLaunchAtLogin($0) }))
+            row("Open VibeProd at login", Binding(get: { relay.launchAtLogin }, set: { relay.setLaunchAtLogin($0) }))
             row("Demo data (no real sessions)", $relay.demo)
             HStack {
                 Text("Tunnel")
@@ -297,8 +297,8 @@ struct QRWindow: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text("1. Point your iPhone camera at the QR.")
-                Text("2. The Meta AI app asks to add \"Claude Productivity For Meta Display\" (\"unverified\" is expected).")
-                Text("3. Open ClaudeProd on the glasses. A green dot means connected.")
+                Text("2. The Meta AI app asks to add \"Vibe Productivity For Meta Display\" (\"unverified\" is expected).")
+                Text("3. Open VibeProd on the glasses. A green dot means connected.")
             }
             .font(.callout)
             Text("Developer Mode must be on: Meta AI app → Settings → App info → tap the version 5×.")

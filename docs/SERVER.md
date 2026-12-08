@@ -19,7 +19,7 @@ It runs on your Mac (the normal setup), or on an always-on server ([UPLOAD.md](.
 
 ## Run it
 
-- **Menu bar app:** `npm run app` builds ClaudeProd.app, which runs `deploy/up.sh` and keeps it running.
+- **Menu bar app:** `npm run app` builds VibeProd.app, which runs `deploy/up.sh` and keeps it running.
 - **Terminal:** `npm run up` (Ctrl-C stops it). Options: `--demo`, `--tunnel tailscale|cloudflare`,
   `--no-watch`, `--no-open`, `--no-prompt`.
 
@@ -135,7 +135,7 @@ Claude tab runs `claude --resume=<id>`; the hooks report the rest), and:
   `DATA_DIR/notes-workspace` with Apple Notes tools (`list_notes`, `read_note`, `write_note`,
   `create_note`, `preferences`). It finds your main to-do list (and remembers it), then rewrites it
   neatly. Every rewrite backs up the old note to `DATA_DIR/notes-backups`. macOS asks once whether
-  ClaudeProd may control Notes.
+  VibeProd may control Notes.
 
 ## Approvals (no rules editor)
 

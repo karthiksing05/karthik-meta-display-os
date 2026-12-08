@@ -1,6 +1,6 @@
 {
-  "name": "Claude Productivity For Meta Display",
-  "short_name": "ClaudeProd",
+  "name": "Vibe Productivity For Meta Display",
+  "short_name": "VibeProd",
   "description": "Watch, steer and approve your Claude Code sessions from your glasses.",
   "start_url": "/",
   "display": "standalone",

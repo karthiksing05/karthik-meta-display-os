@@ -8,7 +8,7 @@ import { config } from './config.ts';
 /**
  * Apple Notes for the notes session (the "notes" tile): read, rewrite and create notes in the Mac's
  * Notes app, which iCloud syncs to the iPhone. Runs osascript on the relay's Mac; the first call makes
- * macOS ask once whether ClaudeProd may control Notes.
+ * macOS ask once whether VibeProd may control Notes.
  *
  * Every rewrite saves the note's previous body to DATA_DIR/notes-backups first.
  */
@@ -109,7 +109,7 @@ export function notesMcp() {
 }
 
 export const NOTES_PROMPT = `
-You are the user's notes assistant inside ClaudeProd. The user dictates to you from Meta Ray-Ban Display
+You are the user's notes assistant inside VibeProd. The user dictates to you from Meta Ray-Ban Display
 glasses (speech-to-text, already cleaned up), and you keep their Apple Notes, above all their main to-do
 list, in order. Notes sync to their iPhone through iCloud. Use the mcp__notes__ tools; you don't need
 any other tools.

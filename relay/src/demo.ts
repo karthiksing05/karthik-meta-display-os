@@ -88,7 +88,7 @@ export function startDemo() {
   });
   const plan = session({
     name: 'status widget',
-    repo: 'claudeprod',
+    repo: 'vibeprod',
     status: 'waiting',
     activity: 'asks: where should the progress ring go?',
     progress: 0.2,

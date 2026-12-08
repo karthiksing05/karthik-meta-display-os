@@ -1,4 +1,4 @@
-# ClaudeProd (Claude Productivity For Meta Display): notes for Claude Code
+# VibeProd (Vibe Productivity For Meta Display): notes for Claude Code
 
 A web app for Meta Ray-Ban Display glasses (`glasses/`), a Node relay (`relay/`) and a macOS menu bar
 app that runs it (`mac/`, Swift, built by `npm run app`). Read

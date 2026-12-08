@@ -4,7 +4,7 @@ The normal setup runs the relay on your Mac (see the [README](README.md)). That'
 the only way to see the Claude Code sessions you run on that Mac. When the Mac sleeps, though, the
 glasses can't reach the relay.
 
-If you want ClaudeProd available all the time, for sessions it starts itself, you can run the relay
+If you want VibeProd available all the time, for sessions it starts itself, you can run the relay
 on a free Oracle Cloud VM instead. The glasses only care about the address.
 
 ```

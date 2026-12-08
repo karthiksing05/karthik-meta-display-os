@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="docs/images/icon.png" width="128" alt="ClaudeProd icon">
+  <img src="docs/images/icon.png" width="128" alt="VibeProd icon">
 </p>
 
-<h1 align="center">Claude Productivity For Meta Display</h1>
-<p align="center"><b>ClaudeProd</b>: your Claude Code sessions on Meta Ray-Ban Display glasses.</p>
+<h1 align="center">Vibe Productivity For Meta Display</h1>
+<p align="center"><b>VibeProd</b>: your Claude Code sessions on Meta Ray-Ban Display glasses.</p>
 
 <p align="center">
   <img src="docs/images/home.png" width="300" alt="Home screen">
@@ -19,7 +19,7 @@ the ones waiting on you first. Dictate changes to your Apple Notes to-do list wi
 tile. Maps, messages and photos are left to the glasses' own apps.
 
 It's two parts: a 600×600 **web app** for the glasses, and a **relay** on your Mac that runs the
-sessions and serves the app over HTTPS. The **ClaudeProd menu bar app** sets both up and runs them.
+sessions and serves the app over HTTPS. The **VibeProd menu bar app** sets both up and runs them.
 
 ---
 
@@ -47,7 +47,7 @@ cd karthik-meta-display-os
 npm run app
 ```
 
-`npm run app` builds **ClaudeProd.app** into `~/Applications` and opens it. Its icon appears in
+`npm run app` builds **VibeProd.app** into `~/Applications` and opens it. Its icon appears in
 your menu bar, and it sets everything up by itself:
 
 - installs dependencies and writes `relay/.env` with a random `SHELL_TOKEN`
@@ -66,7 +66,7 @@ In the menu bar panel, click **Install QR**. It refreshes the address, regenerat
 that the address answers. Then:
 
 1. Point your **iPhone camera** at the QR and tap the link.
-2. The Meta AI app asks to add **Claude Productivity For Meta Display**. "Unverified" is expected for your own apps.
+2. The Meta AI app asks to add **Vibe Productivity For Meta Display**. "Unverified" is expected for your own apps.
 3. Open it on the glasses. A green dot in the header means it's connected.
 
 You only do this once. Updates reach the glasses on their own.
@@ -94,10 +94,10 @@ the pattern and pinch. 5 wrong tries lock it for 15 minutes.
 |---|---|
 | Cleaner dictated replies | a free key from console.groq.com → `GROQ_API_KEY` in `relay/.env` |
 | 2FA codes on the lens | read [docs/TWO_FACTOR.md](docs/TWO_FACTOR.md), then `npm run 2fa -- --image <export-QR screenshot>` |
-| Apple Notes (the notes tile) | nothing to set up: the first time, macOS asks once on the Mac whether ClaudeProd may control Notes. Each rewrite backs up the old note to `DATA_DIR/notes-backups` |
+| Apple Notes (the notes tile) | nothing to set up: the first time, macOS asks once on the Mac whether VibeProd may control Notes. Each rewrite backs up the old note to `DATA_DIR/notes-backups` |
 | Sessions on machines you SSH into | `npm run hooks -- remote user@host` once per machine (needs `curl` and `python3` there). They show up tagged with the machine's name ([docs/SERVER.md](docs/SERVER.md#sessions-on-machines-you-ssh-into)) |
 | Repos for new sessions | `REPOS_DIR` in `relay/.env` (the folder that holds your git repos, searched 3 levels deep) |
-| Start at login | the **Open ClaudeProd at login** switch in the panel |
+| Start at login | the **Open VibeProd at login** switch in the panel |
 | Check everything | **Checkup** in the panel (or `npm run doctor`) |
 
 No glasses yet? Turn on **Demo data** in the panel and click **Preview**: the app opens in your
@@ -148,7 +148,7 @@ script, so checklist items come out as bullets.
 *draft plan*, *summarize*. Change them in `~/.claude-shell/data/phrases.json`.
 
 **Your laptop stays in sync.** Replying from the glasses continues the same session. When the turn
-is done, ClaudeProd reopens that session in VS Code (or your terminal), so it shows every turn. A
+is done, VibeProd reopens that session in VS Code (or your terminal), so it shows every turn. A
 VS Code tab that's already open can't refresh itself, so the lens tells you when one is out of date.
 
 **Approvals** follow a preset, `approvals` in `~/.claude-shell/data/settings.json` (restart the relay after editing): *careful*, *balanced* (default), *trusting*,
@@ -188,7 +188,7 @@ except under *everything*.
 ├── glasses/   the 600×600 web app (TypeScript + Vite, no framework)
 ├── relay/     the server: Claude Agent SDK sessions, approvals, hooks, lock, 2FA (Node + TypeScript)
 ├── shared/    protocol.ts, the message types both sides use
-├── mac/       the ClaudeProd menu bar app (Swift, built with swiftc; no Xcode project)
+├── mac/       the VibeProd menu bar app (Swift, built with swiftc; no Xcode project)
 ├── deploy/    up.sh (one-command setup), server setup and update scripts
 └── docs/      the guides above, and the screenshots (demo data)
 ```

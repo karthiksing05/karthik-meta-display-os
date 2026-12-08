@@ -1,4 +1,4 @@
-# Putting ClaudeProd on your glasses
+# Putting VibeProd on your glasses
 
 Meta Ray-Ban Display runs **web apps from an HTTPS address**. There's nothing to sideload and no
 expiry: you install a link once, and the glasses load the latest version from the relay every
@@ -47,7 +47,7 @@ Menu bar app → **Install QR** (it refreshes the address and regenerates the QR
 
 1. Point your **iPhone camera** at the QR and tap the link.
    It's an `fb-viewapp://web_app_deep_link?...` link. A plain QR of the website is **not** recognized.
-2. The Meta AI app shows **Claude Productivity For Meta Display**, marked **unverified** (expected for your own apps).
+2. The Meta AI app shows **Vibe Productivity For Meta Display**, marked **unverified** (expected for your own apps).
 3. Confirm. It's added to your glasses' apps. Open it from there.
 
 On first launch the app reads the token from the install link, saves it, and removes it from the
@@ -85,7 +85,7 @@ device. **Settings → app lock** on the lens locks it again right away. See `re
 
 ## Input
 
-| Gesture (Neural Band) | Key the app gets | In ClaudeProd |
+| Gesture (Neural Band) | Key the app gets | In VibeProd |
 |---|---|---|
 | Thumb swipe up/down/left/right | ArrowUp/Down/Left/Right | move focus and scroll. On an approval: → approve, ← deny, ↓ always. In the message reader: scroll |
 | Index pinch | Enter | select |

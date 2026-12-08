@@ -11,7 +11,7 @@
 │ pixels.ts: the mountains-and-river band   │        │ external.ts: terminal/VS Code/RC sessions (hooks)  │
 └───────────────────────────────────────────┘        │ desk.ts: which sessions are open on the laptop     │
                                                      │ status.ts: "how's everything going?"               │
-┌──── ClaudeProd.app (menu bar, Swift) ─────┐ runs   │ totp.ts: encrypted 2FA vault                       │
+┌──── VibeProd.app (menu bar, Swift) ─────┐ runs   │ totp.ts: encrypted 2FA vault                       │
 │ starts deploy/up.sh, polls /status.json,  │───────▶│ glassesMcp.ts: notify / show_card / ask_choice     │
 │ install QR, checkup, logs, settings       │        └─────────────────────────────────────────────────────┘
 └───────────────────────────────────────────┘

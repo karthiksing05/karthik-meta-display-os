@@ -3,15 +3,16 @@
 </p>
 
 <h1 align="center">Vibe Productivity For Meta Display</h1>
-<p align="center"><b>VibeProd</b>: your Claude Code sessions on Meta Ray-Ban Display glasses.</p>
+<p align="center"><b>VibeProd</b>: your Claude Code and Antigravity sessions on Meta Ray-Ban Display glasses.</p>
 
 <p align="center">
   <img src="docs/images/home.png" width="300" alt="Home screen">
   <img src="docs/images/session.png" width="300" alt="A session">
 </p>
 
-Watch every Claude Code session from your glasses: the ones it starts, the ones already running
-in your terminal, VS Code or Remote Control, and the ones on machines you SSH into. Watch each
+Watch every coding-agent session from your glasses: Claude Code sessions (the ones VibeProd starts, the
+ones already running in your terminal, VS Code or Remote Control, and the ones on machines you SSH
+into) and **Antigravity** conversations from its VS Code extension, tagged `agy`. Watch each
 session work in a live feed, with how full its context window is. Approve a command with a swipe,
 answer Claude's questions, read what it said, and reply by voice or with a one-pinch phrase. Ask
 **"how's everything going?"** and swipe through a status card per session, in its own words, with
@@ -95,6 +96,7 @@ the pattern and pinch. 5 wrong tries lock it for 15 minutes.
 | Cleaner dictated replies | a free key from console.groq.com → `GROQ_API_KEY` in `relay/.env` |
 | 2FA codes on the lens | read [docs/TWO_FACTOR.md](docs/TWO_FACTOR.md), then `npm run 2fa -- --image <export-QR screenshot>` |
 | Apple Notes (the notes tile) | nothing to set up: the first time, macOS asks once on the Mac whether VibeProd may control Notes. Each rewrite backs up the old note to `DATA_DIR/notes-backups` |
+| Antigravity sessions | nothing to set up: open VS Code with the Antigravity extension and its conversations show up, tagged `agy`. **new** lets you pick claude or antigravity ([docs/SERVER.md](docs/SERVER.md#antigravity-sessions)) |
 | Sessions on machines you SSH into | `npm run hooks -- remote user@host` once per machine (needs `curl` and `python3` there). They show up tagged with the machine's name ([docs/SERVER.md](docs/SERVER.md#sessions-on-machines-you-ssh-into)) |
 | Repos for new sessions | `REPOS_DIR` in `relay/.env` (the folder that holds your git repos, searched 3 levels deep) |
 | Start at login | the **Open VibeProd at login** switch in the panel |
@@ -127,7 +129,7 @@ browser with fake sessions. Arrow keys = swipes, Enter = pinch, Esc = back.
 <tr>
 <td align="center"><img src="docs/images/settings.png" width="260"><br><b>settings</b>: your Mac's battery and Wi-Fi, what's connected, laptop sync, background</td>
 <td align="center"><img src="docs/images/twofa.png" width="260"><br><b>2fa</b>: codes after your pattern; back locks them</td>
-<td align="center"><img src="docs/images/lock.png" width="260"><br><b>lock</b>: nothing shows until you unlock</td>
+<td align="center"><img src="docs/images/antigravity.png" width="260"><br><b>antigravity</b>: its VS Code conversations, tagged <code>agy</code>: live feed, reply, stop, approve commands</td>
 </tr>
 </table>
 

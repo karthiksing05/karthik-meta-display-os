@@ -9,9 +9,10 @@
 │ fresh.ts: arrival animations              │        │ notes.ts: Apple Notes tools for the notes session  │
 │                                           │        │ context.ts / cleared.ts: context use, hidden list  │
 │ pixels.ts: the mountains-and-river band   │        │ external.ts: terminal/VS Code/RC sessions (hooks)  │
+│                                           │        │ antigravity.ts: Antigravity via its local hub      │
 └───────────────────────────────────────────┘        │ desk.ts: which sessions are open on the laptop     │
                                                      │ status.ts: "how's everything going?"               │
-┌──── VibeProd.app (menu bar, Swift) ─────┐ runs   │ totp.ts: encrypted 2FA vault                       │
+┌──── VibeProd.app (menu bar, Swift) ───────┐ runs   │ totp.ts: encrypted 2FA vault                       │
 │ starts deploy/up.sh, polls /status.json,  │───────▶│ glassesMcp.ts: notify / show_card / ask_choice     │
 │ install QR, checkup, logs, settings       │        └─────────────────────────────────────────────────────┘
 └───────────────────────────────────────────┘

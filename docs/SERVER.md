@@ -92,6 +92,28 @@ replies while it's working all work. A reply to an **idle** one waits until it n
 there: the relay can't resume a conversation stored on another machine. "How's everything going?"
 summarizes them from their messages instead of asking them, and they have no context gauge.
 
+## Antigravity sessions
+
+Antigravity's VS Code extension runs a local hub (`agy --hub`, one per window) that writes its port and
+CSRF token to `~/.gemini/antigravity/daemon/hub_<port>.json`. The relay (`relay/src/antigravity.ts`) talks to
+the newest live hub. All hubs share one conversation store, so any open window shows every conversation.
+Nothing to install; with no VS Code window open, the sessions show as stopped.
+
+- **Listing:** conversations touched in the last day, every 3 s while one is running (else 8 s), with
+  title, run state, workspace and a live feed of their steps (your messages, Antigravity's replies,
+  commands and files), labelled `agy`.
+- **Reply** sends your message into the same conversation; it appears in VS Code too. **stop** cancels
+  the running turn.
+- **new → antigravity** starts a conversation in the repo you pick. It works in the folder itself (no
+  worktree). If an Antigravity project points at that folder it runs in that project, otherwise it's told
+  which folder to work in.
+- **Approvals:** a step waiting for you becomes an approval card. Commands can be approved or denied from
+  the lens; for anything else, or if this Antigravity version refuses, the lens says to answer in VS Code.
+- "How's everything going?" summarizes Antigravity sessions from their steps (it doesn't ask them).
+
+It uses Antigravity's documented `product.v1.ConversationService` (list, create) and its internal language
+server API (steps, send, cancel, approve), which can change between Antigravity versions.
+
 ### Keeping your laptop in sync
 
 An open VS Code tab or terminal never re-reads its conversation from disk, so it can't show turns the

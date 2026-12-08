@@ -1,4 +1,6 @@
+import { spawn, execFile, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type { Approval, SessionInfo, TranscriptItem } from '../../shared/protocol.ts';
@@ -8,15 +10,19 @@ import { hub, state } from './hub.ts';
 /**
  * Antigravity sessions (Google's agent, run from its VS Code extension) next to the Claude ones.
  *
- * Each VS Code window runs an `agy --hub` process that serves a local Connect (HTTP + JSON) API, and
- * writes its port and CSRF token to ~/.gemini/antigravity/daemon/hub_<port>.json. All hubs share one
- * conversation store, so any live hub sees every conversation. We use:
+ * Each VS Code window runs an `agy --hub` process that serves a Connect (HTTP + JSON) API on
+ * 127.0.0.1, and writes its port and CSRF token to ~/.gemini/antigravity/daemon/hub_<port>.json. All hubs
+ * on one machine share one conversation store, so any live hub sees every conversation. We use:
  *  - product.v1.ConversationService (documented by Antigravity itself): list, get, create.
  *  - exa.language_server_pb.LanguageServerService (internal, may change between versions): the steps
  *    of a conversation, sending a message, cancelling, and answering a step that waits for approval.
  *
- * Nothing here works while no VS Code window with Antigravity is open: the list keeps the last known
- * sessions (as stopped) and actions say to open VS Code.
+ * Sources: this Mac, plus every host in AGY_SSH_HOSTS. A VS Code window connected over Remote-SSH runs
+ * the extension (and so the hub) on that host: the relay reads the hub file there over SSH and tunnels
+ * to its port (`ssh -N -L`). That needs SSH that logs in without a prompt (a key, or a shared
+ * ControlMaster connection): see docs/SERVER.md.
+ *
+ * With no VS Code window open on a source, its sessions show as stopped and actions say to open one.
  */
 const HOME = path.join(process.env.ANTIGRAVITY_HOME || path.join(os.homedir(), '.gemini'));
 const DAEMON = path.join(HOME, 'antigravity', 'daemon');
@@ -25,17 +31,22 @@ const PREFIX = 'ag:';
 const WINDOW = 24 * 3600_000; // conversations touched in the last day
 const FIRST_STEPS = 40; // steps loaded when a conversation is first seen
 const MAX_TRANSCRIPT = 60;
+const LOCAL = 'local';
 
 export const isAg = (id: string) => id.startsWith(PREFIX);
 const raw = (id: string) => id.slice(PREFIX.length);
 
-// ---------- talking to a hub ----------
+// ---------- hubs: this Mac and SSH hosts ----------
 
-type Hub = { port: number; csrf: string };
-let current: Hub | null = null;
+type Hub = { port: number; csrf: string; tunnel?: ChildProcess };
+const hubs = new Map<string, Hub>(); // source ('local' or an SSH host) → its hub
+const lastLook = new Map<string, number>(); // source → when we last looked for a hub there (remote: at most every 30 s)
+const sources = () => [LOCAL, ...config.agyHosts];
 
-/** The newest hub whose process is still alive. */
-function findHub(): Hub | null {
+type HubFile = { pid?: number; httpPort?: number; csrfToken?: string };
+
+/** The newest hub on this Mac whose process is still alive. */
+function localHub(): Hub | null {
   try {
     const files = fs
       .readdirSync(DAEMON)
@@ -43,7 +54,7 @@ function findHub(): Hub | null {
       .map((f) => path.join(DAEMON, f))
       .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
     for (const f of files) {
-      const d = JSON.parse(fs.readFileSync(f, 'utf8')) as { pid?: number; httpPort?: number; csrfToken?: string };
+      const d = JSON.parse(fs.readFileSync(f, 'utf8')) as HubFile;
       if (!d.pid || !d.httpPort || !d.csrfToken) continue;
       try {
         process.kill(d.pid, 0);
@@ -58,26 +69,94 @@ function findHub(): Hub | null {
   return null;
 }
 
+const SSH_OPTS = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=20', '-o', 'ServerAliveCountMax=3'];
+/** Newest-first hub files on the host whose process is alive, one JSON per line. */
+const REMOTE_HUBS = `for f in $(ls -t ~/.gemini/antigravity/daemon/hub_*.json 2>/dev/null); do pid=$(sed -n 's/.*"pid": *\\([0-9]*\\).*/\\1/p' "$f"); [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && { tr -d '\\n' < "$f"; echo; }; done`;
+
+const freePort = () =>
+  new Promise<number>((resolve, reject) => {
+    const s = net.createServer().listen(0, '127.0.0.1', () => {
+      const p = (s.address() as net.AddressInfo).port;
+      s.close(() => resolve(p));
+    });
+    s.on('error', reject);
+  });
+
+/** Find the hub on an SSH host and tunnel a local port to it. */
+async function remoteHub(host: string): Promise<Hub | null> {
+  const out = await new Promise<string>((resolve) =>
+    execFile('ssh', [...SSH_OPTS, host, REMOTE_HUBS], { timeout: 20_000 }, (err, stdout, stderr) => {
+      if (err) console.warn(`[antigravity] ${host}: ${(stderr || err.message).trim().split('\n').pop()}`);
+      resolve(err ? '' : stdout);
+    }),
+  );
+  const d = out
+    .split('\n')
+    .map((l) => {
+      try {
+        return JSON.parse(l) as HubFile;
+      } catch {
+        return null;
+      }
+    })
+    .find((x) => x?.httpPort && x.csrfToken);
+  if (!d) return null;
+  const port = await freePort();
+  const tunnel = spawn('ssh', [...SSH_OPTS, '-o', 'ExitOnForwardFailure=yes', '-N', '-L', `127.0.0.1:${port}:127.0.0.1:${d.httpPort}`, host], { stdio: 'ignore' });
+  tunnel.on('exit', () => {
+    if (hubs.get(host)?.tunnel === tunnel) hubs.delete(host);
+  });
+  // Wait for the forward to accept connections.
+  for (let i = 0; i < 25; i++) {
+    if (tunnel.exitCode != null) return null;
+    const ok = await new Promise<boolean>((resolve) => {
+      const c = net.connect(port, '127.0.0.1', () => (c.destroy(), resolve(true)));
+      c.on('error', () => resolve(false));
+    });
+    if (ok) return { port, csrf: d.csrfToken!, tunnel };
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  tunnel.kill();
+  return null;
+}
+process.on('exit', () => {
+  for (const h of hubs.values()) h.tunnel?.kill();
+});
+
+async function hubFor(src: string): Promise<Hub | null> {
+  const known = hubs.get(src);
+  if (known) return known;
+  if (src !== LOCAL && Date.now() - (lastLook.get(src) ?? 0) < 30_000) return null;
+  lastLook.set(src, Date.now());
+  const h = src === LOCAL ? localHub() : await remoteHub(src);
+  if (h) hubs.set(src, h);
+  return h;
+}
+function dropHub(src: string) {
+  hubs.get(src)?.tunnel?.kill();
+  hubs.delete(src);
+}
+
 const SERVICES = { conv: 'product.v1.ConversationService', ls: 'exa.language_server_pb.LanguageServerService' };
 
-async function rpc<T = any>(svc: keyof typeof SERVICES, method: string, body: object): Promise<T> {
-  current ??= findHub();
-  if (!current) throw new Error("Antigravity isn't running: open a VS Code window with the Antigravity extension.");
+async function rpc<T = any>(src: string, svc: keyof typeof SERVICES, method: string, body: object): Promise<T> {
+  const h = await hubFor(src);
+  if (!h) throw new Error(`Antigravity isn't running${src === LOCAL ? '' : ` on ${src}`}: open a VS Code window with the Antigravity extension.`);
   let r: Response;
   try {
-    r = await fetch(`http://127.0.0.1:${current.port}/${SERVICES[svc]}/${method}`, {
+    r = await fetch(`http://127.0.0.1:${h.port}/${SERVICES[svc]}/${method}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'connect-protocol-version': '1', 'x-antigravity-csrf-token': current.csrf },
+      headers: { 'content-type': 'application/json', 'connect-protocol-version': '1', 'x-antigravity-csrf-token': h.csrf },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(15_000),
     });
   } catch (e) {
-    current = null; // that hub went away: look again next time
-    throw new Error(`Antigravity didn't answer (${(e as Error).message})`);
+    dropHub(src); // that hub (or tunnel) went away: look again next time
+    throw new Error(`Antigravity${src === LOCAL ? '' : ` on ${src}`} didn't answer (${(e as Error).message})`);
   }
   const j = (await r.json().catch(() => ({}))) as any;
   if (!r.ok) {
-    if (r.status === 401 || r.status === 403) current = null;
+    if (r.status === 401 || r.status === 403) dropHub(src);
     throw new Error(String(j?.message ?? `HTTP ${r.status}`).replace(/\s*\(error ID: [^)]*\)/, ''));
   }
   return j as T;
@@ -97,6 +176,7 @@ interface Step {
   [k: string]: any;
 }
 interface Ag {
+  src: string; // where it runs: 'local' or the SSH host
   info: SessionInfo;
   updated: number; // state.updateTime when we last read its steps
   loaded: boolean;
@@ -143,16 +223,17 @@ function stepTitle(s: Step): string {
   return target ? `${verb}: ${short(String(target))}`.slice(0, 120) : verb;
 }
 
-function upsert(c: Conv): Ag {
+function upsert(src: string, c: Conv): Ag {
   const id = PREFIX + c.id;
   let a = ags.get(id);
   if (!a) {
     a = {
-      updated: 0, loaded: false, from: 0, items: new Map(), waiting: new Map(),
+      src, updated: 0, loaded: false, from: 0, items: new Map(), waiting: new Map(),
       info: {
         id, name: 'antigravity', repo: 'antigravity', branch: '', status: 'idle', source: 'antigravity', kind: 'code',
         startedAt: Date.now(), lastActivity: 0, activity: '', progress: null, todos: [],
         diffStat: { files: 0, added: 0, removed: 0 }, transcript: [], context: null,
+        ...(src === LOCAL ? {} : { host: src }),
       },
     };
     ags.set(id, a);
@@ -165,7 +246,7 @@ function upsert(c: Conv): Ag {
 async function readSteps(a: Ag) {
   const cid = raw(a.info.id);
   if (!a.loaded) {
-    const m = await rpc('ls', 'GetConversationMetadata', { cascadeId: cid, conversationId: cid });
+    const m = await rpc(a.src, 'ls', 'GetConversationMetadata', { cascadeId: cid, conversationId: cid });
     const ws: string | undefined = m.metadata?.workspaceUris?.[0];
     if (ws) {
       a.info.cwd = ws.replace(/^file:\/\//, '');
@@ -175,7 +256,7 @@ async function readSteps(a: Ag) {
     a.from = Math.max(0, Number(m.numSteps ?? 0) - FIRST_STEPS);
     a.loaded = true;
   }
-  const r = await rpc<{ steps?: Step[] }>('ls', 'GetCascadeTrajectorySteps', { cascadeId: cid, stepOffset: a.from });
+  const r = await rpc<{ steps?: Step[] }>(a.src, 'ls', 'GetCascadeTrajectorySteps', { cascadeId: cid, stepOffset: a.from });
   const steps = r.steps ?? [];
   let next = a.from;
   let settled = true;
@@ -201,6 +282,7 @@ function syncApprovals(a: Ag) {
   const want = new Map([...a.waiting].map(([idx, s]) => [`${a.info.id}:${idx}`, s]));
   const before = state.approvals.length;
   state.approvals = state.approvals.filter((x) => !mine(x) || want.has(x.id));
+  let added = false;
   for (const [id, s] of want) {
     if (state.approvals.some((x) => x.id === id)) continue;
     const f = s[fieldOf(s.type ?? '')] ?? {};
@@ -208,11 +290,44 @@ function syncApprovals(a: Ag) {
       id, sessionId: a.info.id, sessionName: a.info.name, tool: (s.type ?? 'step').replace('CORTEX_STEP_TYPE_', '').toLowerCase(),
       title: stepTitle(s), detail: String(f.proposedCommandLine || f.commandLine || '').slice(0, 600), alwaysLabel: '', at: Date.now(),
     });
+    added = true;
     hub.broadcast({ t: 'notify', text: `${a.info.name} needs approval`, level: 'warn', sessionId: a.info.id });
   }
-  return state.approvals.length !== before || want.size > 0;
+  return added || state.approvals.length !== before;
 }
 
+/** One source: list its conversations and refresh the ones that changed. Returns whether anything did. */
+async function pollSource(src: string): Promise<boolean> {
+  let changed = false;
+  const out = await rpc<{ conversations?: Conv[] }>(src, 'conv', 'ListConversations', { pageSize: 30 });
+  for (const c of out.conversations ?? []) {
+    const updated = Date.parse(c.state?.updateTime ?? '') || 0;
+    if (Date.now() - updated > WINDOW && !ags.has(PREFIX + c.id)) continue;
+    const a = upsert(src, c);
+    const run = c.state?.runState ?? '';
+    const running = run === 'RUN_STATE_RUNNING' || run === 'RUN_STATE_CANCELLING';
+    if (running || updated !== a.updated || a.waiting.size || a.info.status === 'stopped') {
+      await readSteps(a).catch((e) => console.warn(`[antigravity] steps of ${a.info.name}:`, (e as Error).message));
+      a.updated = updated;
+      changed = true;
+    }
+    const status = a.waiting.size ? 'waiting' : running ? 'running' : 'idle';
+    const last = a.info.transcript[a.info.transcript.length - 1];
+    const activity = a.waiting.size
+      ? `needs you: ${stepTitle([...a.waiting.values()][0])}`
+      : running
+        ? last?.role === 'tool' ? last.text : 'working…'
+        : 'your turn';
+    if (status !== a.info.status || activity !== a.info.activity || updated > a.info.lastActivity) changed = true;
+    a.info.status = status;
+    a.info.activity = activity;
+    a.info.lastActivity = Math.max(a.info.lastActivity, updated);
+    if (syncApprovals(a)) changed = true;
+  }
+  return changed;
+}
+
+const up = new Set<string>(); // sources with a hub answering right now
 let polling = false;
 let busySoon = 0; // poll quickly for a while after we act
 async function poll() {
@@ -220,40 +335,20 @@ async function poll() {
   polling = true;
   let changed = false;
   try {
-    const out = await rpc<{ conversations?: Conv[] }>('conv', 'ListConversations', { pageSize: 30 });
-    if (!state.integrations.antigravity) (state.integrations.antigravity = true), (changed = true);
-    for (const c of out.conversations ?? []) {
-      const updated = Date.parse(c.state?.updateTime ?? '') || 0;
-      if (Date.now() - updated > WINDOW && !ags.has(PREFIX + c.id)) continue;
-      const a = upsert(c);
-      const run = c.state?.runState ?? '';
-      const running = run === 'RUN_STATE_RUNNING' || run === 'RUN_STATE_CANCELLING';
-      if (running || updated !== a.updated || a.waiting.size) {
-        await readSteps(a).catch((e) => console.warn(`[antigravity] steps of ${a.info.name}:`, (e as Error).message));
-        a.updated = updated;
+    for (const src of sources()) {
+      try {
+        if (await pollSource(src)) changed = true;
+        up.add(src);
+      } catch (e) {
+        if (!up.delete(src)) continue; // was already down: nothing to update
+        for (const a of ags.values()) if (a.src === src) (a.info.status = 'stopped'), (a.info.activity = `Antigravity is closed${src === LOCAL ? '' : ` on ${src}`} · open VS Code`);
+        const gone = new Set([...ags.values()].filter((a) => a.src === src).map((a) => a.info.id));
+        state.approvals = state.approvals.filter((x) => !gone.has(x.sessionId));
         changed = true;
+        console.warn('[antigravity]', (e as Error).message);
       }
-      const status = a.waiting.size ? 'waiting' : running ? 'running' : 'idle';
-      const last = a.info.transcript[a.info.transcript.length - 1];
-      const activity = a.waiting.size
-        ? `needs you: ${stepTitle([...a.waiting.values()][0])}`
-        : running
-          ? last?.role === 'tool' ? last.text : 'working…'
-          : 'your turn';
-      if (status !== a.info.status || activity !== a.info.activity || updated > a.info.lastActivity) changed = true;
-      a.info.status = status;
-      a.info.activity = activity;
-      a.info.lastActivity = Math.max(a.info.lastActivity, updated);
-      if (syncApprovals(a)) changed = true;
     }
-  } catch (e) {
-    if (state.integrations.antigravity) {
-      state.integrations.antigravity = false;
-      for (const a of ags.values()) (a.info.status = 'stopped'), (a.info.activity = 'Antigravity is closed · open VS Code');
-      state.approvals = state.approvals.filter((x) => !isAg(x.sessionId));
-      changed = true;
-      console.warn('[antigravity]', (e as Error).message);
-    }
+    if (state.integrations.antigravity !== up.size > 0) (state.integrations.antigravity = up.size > 0), (changed = true);
   } finally {
     polling = false;
   }
@@ -277,15 +372,17 @@ const kick = () => {
 
 // ---------- actions from the lens ----------
 
+const srcOf = (id: string) => ags.get(id)?.src ?? LOCAL;
+
 export async function antigravitySend(id: string, text: string) {
   const a = ags.get(id);
-  await rpc('ls', 'SendUserCascadeMessage', { cascadeId: raw(id), items: [{ text }] });
+  await rpc(srcOf(id), 'ls', 'SendUserCascadeMessage', { cascadeId: raw(id), items: [{ text }] });
   if (a) (a.info.status = 'running'), (a.info.activity = 'working…'), onChange();
   kick();
 }
 
 export async function antigravityStop(id: string) {
-  await rpc('ls', 'CancelCascadeInvocation', { cascadeId: raw(id) });
+  await rpc(srcOf(id), 'ls', 'CancelCascadeInvocation', { cascadeId: raw(id) });
   kick();
 }
 
@@ -303,16 +400,16 @@ function projectFor(dir: string): string | undefined {
   return undefined;
 }
 
-/** A new Antigravity conversation; in `repo` (relative to REPOS_DIR) when given. Returns its session id. */
+/** A new Antigravity conversation on this Mac; in `repo` (relative to REPOS_DIR) when given. Returns its session id. */
 export async function antigravityStart(repo: string, prompt: string): Promise<string> {
   const dir = repo ? path.join(config.reposDir, repo) : '';
   const projectId = dir ? projectFor(dir) : undefined;
   // Without a matching Antigravity project the conversation has no folder of its own: tell it which.
   const text = dir && !projectId ? `Work in the folder ${dir}.\n\n${prompt}` : prompt;
-  const out = await rpc<{ conversation?: Conv }>('conv', 'CreateConversation', { prompt: [{ text }], ...(projectId ? { projectId } : {}) });
+  const out = await rpc<{ conversation?: Conv }>(LOCAL, 'conv', 'CreateConversation', { prompt: [{ text }], ...(projectId ? { projectId } : {}) });
   const c = out.conversation;
   if (!c?.id) throw new Error("Antigravity didn't create the conversation");
-  const a = upsert(c);
+  const a = upsert(LOCAL, c);
   a.info.status = 'running';
   a.info.activity = 'starting';
   a.info.lastActivity = Date.now();
@@ -337,9 +434,9 @@ export async function antigravityDecide(approvalId: string, decision: 'allow' | 
   const confirm = decision !== 'deny';
   try {
     if (!s.type?.endsWith('RUN_COMMAND')) throw new Error('not a command');
-    const m = await rpc('ls', 'GetConversationMetadata', { cascadeId: cid, conversationId: cid });
+    const m = await rpc(a.src, 'ls', 'GetConversationMetadata', { cascadeId: cid, conversationId: cid });
     const cmd = String(s.runCommand?.proposedCommandLine || s.runCommand?.commandLine || '');
-    await rpc('ls', 'HandleCascadeUserInteraction', {
+    await rpc(a.src, 'ls', 'HandleCascadeUserInteraction', {
       cascadeId: cid,
       interaction: { trajectoryId: m.trajectoryId, stepIndex: idx, runCommand: { confirm, proposedCommandLine: cmd, submittedCommandLine: cmd } },
     });

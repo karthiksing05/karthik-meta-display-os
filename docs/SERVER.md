@@ -111,6 +111,27 @@ Nothing to install; with no VS Code window open, the sessions show as stopped.
   the lens; for anything else, or if this Antigravity version refuses, the lens says to answer in VS Code.
 - "How's everything going?" summarizes Antigravity sessions from their steps (it doesn't ask them).
 
+### Antigravity on machines you SSH into
+
+A VS Code window connected with Remote-SSH runs the Antigravity extension, and its hub, on the remote
+machine. List those hosts in `relay/.env`:
+
+```bash
+AGY_SSH_HOSTS=sky2 sky1          # names as in ~/.ssh/config
+```
+
+The relay reads the hub file there over SSH (only while a VS Code window is connected does one exist),
+opens a tunnel to its port (`ssh -N -L`), and shows those sessions tagged `agy` plus the host. Everything
+above works the same, except starting new ones (those start on the Mac).
+
+SSH has to log in without a prompt, because the relay can't type a password. Either:
+
+- **a key:** `ssh-copy-id sky2` once (you type the password one last time), or
+- **share VS Code's connection:** in `~/.ssh/config`, for those hosts,
+  `ControlMaster auto`, `ControlPath ~/.ssh/cm_sockets/%r@%h:%p`, `ControlPersist 4h`
+  (and `mkdir -p ~/.ssh/cm_sockets`). VS Code's login becomes the shared connection and the relay
+  rides on it, so no key is stored on the server.
+
 It uses Antigravity's documented `product.v1.ConversationService` (list, create) and its internal language
 server API (steps, send, cancel, approve), which can change between Antigravity versions.
 

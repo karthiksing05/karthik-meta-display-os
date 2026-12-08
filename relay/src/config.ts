@@ -30,6 +30,8 @@ export const config = {
   statusModel: env('STATUS_MODEL', 'haiku'),
 
   reposDir: expand(env('REPOS_DIR', '~/code')),
+  /** SSH hosts whose Antigravity (VS Code over Remote-SSH) sessions to show, e.g. "sky2 sky1". SSH must log in without a prompt. */
+  agyHosts: env('AGY_SSH_HOSTS').split(/[\s,]+/).filter(Boolean),
   worktreesDir: expand(env('WORKTREES_DIR', '~/.claude-shell/worktrees')),
   dataDir: expand(env('DATA_DIR', '~/.claude-shell/data')),
   /** Working folders for one-off chats (no repo). */

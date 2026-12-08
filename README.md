@@ -96,7 +96,7 @@ the pattern and pinch. 5 wrong tries lock it for 15 minutes.
 | Cleaner dictated replies | a free key from console.groq.com → `GROQ_API_KEY` in `relay/.env` |
 | 2FA codes on the lens | read [docs/TWO_FACTOR.md](docs/TWO_FACTOR.md), then `npm run 2fa -- --image <export-QR screenshot>` |
 | Apple Notes (the notes tile) | nothing to set up: the first time, macOS asks once on the Mac whether VibeProd may control Notes. Each rewrite backs up the old note to `DATA_DIR/notes-backups` |
-| Antigravity sessions | nothing to set up: open VS Code with the Antigravity extension and its conversations show up, tagged `agy`. **new** lets you pick claude or antigravity ([docs/SERVER.md](docs/SERVER.md#antigravity-sessions)) |
+| Antigravity sessions | nothing to set up: open VS Code with the Antigravity extension and its conversations show up, tagged `agy`. For VS Code over SSH, list the hosts in `AGY_SSH_HOSTS` (SSH must log in without a password). **new** lets you pick claude or antigravity ([docs/SERVER.md](docs/SERVER.md#antigravity-sessions)) |
 | Sessions on machines you SSH into | `npm run hooks -- remote user@host` once per machine (needs `curl` and `python3` there). They show up tagged with the machine's name ([docs/SERVER.md](docs/SERVER.md#sessions-on-machines-you-ssh-into)) |
 | Repos for new sessions | `REPOS_DIR` in `relay/.env` (the folder that holds your git repos, searched 3 levels deep) |
 | Start at login | the **Open VibeProd at login** switch in the panel |

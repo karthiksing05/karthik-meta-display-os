@@ -1,4 +1,4 @@
-import { spawn, execFile, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, execFile, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -38,7 +38,9 @@ const raw = (id: string) => id.slice(PREFIX.length);
 
 // ---------- hubs: this Mac and SSH hosts ----------
 
-type Hub = { port: number; csrf: string; tunnel?: ChildProcess };
+/** tunnel: the `ssh -N -L` process; with a shared ControlMaster connection it exits at once and the
+ * forward lives on in the master, so `forward` + `host` let us cancel it there when we drop the hub. */
+type Hub = { port: number; csrf: string; tunnel?: ChildProcess; host?: string; forward?: string };
 const hubs = new Map<string, Hub>(); // source ('local' or an SSH host) → its hub
 const lastLook = new Map<string, number>(); // source → when we last looked for a hub there (remote: at most every 30 s)
 const sources = () => [LOCAL, ...config.agyHosts];
@@ -70,8 +72,13 @@ function localHub(): Hub | null {
 }
 
 const SSH_OPTS = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=20', '-o', 'ServerAliveCountMax=3'];
-/** Newest-first hub files on the host whose process is alive, one JSON per line. */
-const REMOTE_HUBS = `for f in $(ls -t ~/.gemini/antigravity/daemon/hub_*.json 2>/dev/null); do pid=$(sed -n 's/.*"pid": *\\([0-9]*\\).*/\\1/p' "$f"); [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && { tr -d '\\n' < "$f"; echo; }; done`;
+/**
+ * Hubs on the host, one JSON per line: from their hub files (newest first, process alive), and from your
+ * own running `agy --hub` processes (Linux hosts where this version writes no hub file: the port is in
+ * its arguments, the CSRF token in its environment, which only its owner can read).
+ */
+const REMOTE_HUBS = String.raw`for f in $(ls -t ~/.gemini/antigravity/daemon/hub_*.json 2>/dev/null); do pid=$(sed -n 's/.*"pid": *\([0-9]*\).*/\1/p' "$f"); [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && { tr -d '\n' < "$f"; echo; }; done
+for pid in $(pgrep -u "$(id -u)" -f 'agy --hub' 2>/dev/null); do [ -r /proc/$pid/environ ] || continue; port=$(tr '\0' '\n' < /proc/$pid/cmdline | sed -n 's/^--hub-port=//p' | head -1); tok=$(tr '\0' '\n' < /proc/$pid/environ | sed -n 's/^ANTIGRAVITY_SERVER_CSRF_TOKEN=//p' | head -1); [ -n "$port" ] && [ -n "$tok" ] && echo "{\"pid\":$pid,\"httpPort\":$port,\"csrfToken\":\"$tok\"}"; done`;
 
 const freePort = () =>
   new Promise<number>((resolve, reject) => {
@@ -102,25 +109,36 @@ async function remoteHub(host: string): Promise<Hub | null> {
     .find((x) => x?.httpPort && x.csrfToken);
   if (!d) return null;
   const port = await freePort();
-  const tunnel = spawn('ssh', [...SSH_OPTS, '-o', 'ExitOnForwardFailure=yes', '-N', '-L', `127.0.0.1:${port}:127.0.0.1:${d.httpPort}`, host], { stdio: 'ignore' });
-  tunnel.on('exit', () => {
-    if (hubs.get(host)?.tunnel === tunnel) hubs.delete(host);
+  const forward = `127.0.0.1:${port}:127.0.0.1:${d.httpPort}`;
+  const tunnel = spawn('ssh', [...SSH_OPTS, '-o', 'ExitOnForwardFailure=yes', '-N', '-L', forward, host], { stdio: 'ignore' });
+  tunnel.on('exit', (code) => {
+    // Exit 0 = handed to a shared master connection, which now holds the forward: still fine.
+    if (code !== 0 && hubs.get(host)?.tunnel === tunnel) hubs.delete(host);
   });
   // Wait for the forward to accept connections.
   for (let i = 0; i < 25; i++) {
-    if (tunnel.exitCode != null) return null;
+    if (tunnel.exitCode != null && tunnel.exitCode !== 0) return null;
     const ok = await new Promise<boolean>((resolve) => {
       const c = net.connect(port, '127.0.0.1', () => (c.destroy(), resolve(true)));
       c.on('error', () => resolve(false));
     });
-    if (ok) return { port, csrf: d.csrfToken!, tunnel };
+    if (ok) return { port, csrf: d.csrfToken!, tunnel, host, forward };
     await new Promise((r) => setTimeout(r, 200));
   }
   tunnel.kill();
   return null;
 }
+/** Close a tunnel: kill its ssh, or cancel the forward on the shared master connection that holds it. */
+function closeTunnel(h: Hub, sync = false) {
+  if (!h.tunnel) return;
+  if (h.tunnel.exitCode == null) return void h.tunnel.kill();
+  if (!h.host || !h.forward) return;
+  const args = [...SSH_OPTS, '-O', 'cancel', '-L', h.forward, h.host];
+  if (sync) spawnSync('ssh', args, { stdio: 'ignore', timeout: 3000 });
+  else execFile('ssh', args, () => {});
+}
 process.on('exit', () => {
-  for (const h of hubs.values()) h.tunnel?.kill();
+  for (const h of hubs.values()) closeTunnel(h, true);
 });
 
 async function hubFor(src: string): Promise<Hub | null> {
@@ -133,7 +151,8 @@ async function hubFor(src: string): Promise<Hub | null> {
   return h;
 }
 function dropHub(src: string) {
-  hubs.get(src)?.tunnel?.kill();
+  const h = hubs.get(src);
+  if (h) closeTunnel(h);
   hubs.delete(src);
 }
 

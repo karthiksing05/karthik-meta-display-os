@@ -44,7 +44,7 @@ register('settings', {
           </div>
         </div>
         <div class="row small" style="gap:22px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--line)">
-          ${dot(store.connected, 'relay')}${dot(i.claude, 'claude')}${dot(i.groq, 'groq')}${dot(i.appLock, 'lock')}
+          ${dot(store.connected, 'relay')}${dot(i.claude, 'claude')}${dot(i.antigravity, 'agy')}${dot(i.groq, 'groq')}${dot(i.appLock, 'lock')}
         </div>
         ${i.demo ? '<div class="small v">demo mode: data is fake</div>' : ''}
       </div>`;

@@ -48,6 +48,7 @@ export const state: ShellState = {
     totp: false,
     appLock: lockEnabled(),
     demo: config.demo,
+    antigravity: false,
   },
   serverTime: Date.now(),
   host: { battery: null, charging: false, wifi: null },

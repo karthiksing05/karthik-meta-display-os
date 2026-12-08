@@ -93,7 +93,22 @@ export function startDemo() {
     activity: 'asks: where should the progress ring go?',
     progress: 0.2,
   });
-  state.sessions = [auth, flaky, plan, docs];
+  const agy = session({
+    name: 'robot arm calibration',
+    repo: 'so101-bridge',
+    branch: '',
+    source: 'antigravity',
+    status: 'running',
+    activity: 'run: python calibrate.py --joint 3',
+    context: null,
+    transcript: [
+      { at: now() - 9 * min, role: 'you', text: 'Calibrate joint 3 again and check the offsets against last week.' },
+      { at: now() - 8 * min, role: 'tool', text: 'view_file: so101-bridge/calibration.json' },
+      { at: now() - 7 * min, role: 'claude', text: 'Joint 3 drifted 1.8° since last week. Re-running the calibration sweep now.' },
+      { at: now() - 1 * min, role: 'tool', text: 'run: python calibrate.py --joint 3' },
+    ],
+  });
+  state.sessions = [auth, flaky, plan, agy, docs];
   state.repos = ['claude-shell', 'so101-bridge', 'webapp'];
   state.approvals = [
     {
@@ -123,7 +138,7 @@ export function startDemo() {
       at: now() - 5 * min,
     },
   ];
-  Object.assign(state.integrations, { claude: true, groq: true, totp: true, appLock: false, demo: true });
+  Object.assign(state.integrations, { claude: true, groq: true, totp: true, appLock: false, demo: true, antigravity: true });
   hub.changed();
 
   // Make the running session tick so the lens has something alive to show.
@@ -181,7 +196,8 @@ export function demoHandle(msg: ClientMsg) {
       break;
     }
     case 'session.start': {
-      const s = session({ name: msg.name || msg.prompt.slice(0, 30), repo: msg.repo || 'chat', kind: msg.repo ? 'code' : 'chat', status: 'running', activity: msg.repo ? 'reading the codebase' : 'checking your calendar' });
+      const ag = msg.agent === 'antigravity';
+      const s = session({ name: msg.name || msg.prompt.slice(0, 30), repo: msg.repo || 'chat', kind: msg.repo ? 'code' : 'chat', status: 'running', activity: msg.repo ? 'reading the codebase' : 'checking your calendar', ...(ag ? { source: 'antigravity' as const, branch: '', context: null } : {}) });
       s.transcript.push({ at: now(), role: 'you', text: msg.prompt });
       state.sessions.unshift(s);
       break;

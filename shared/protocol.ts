@@ -38,7 +38,7 @@ export interface SessionInfo {
    * seen through hooks. Approvals and questions work; messages are delivered when it next stops,
    * or continue it on the relay as a fork if it's idle.
    */
-  source: 'shell' | 'external';
+  source: 'shell' | 'external' | 'antigravity';
   /** Working directory. */
   cwd?: string;
   /** code = a repo session (own worktree, or an outside session in a repo); chat = a one-off with no repo. */
@@ -97,6 +97,8 @@ export interface Integrations {
   /** The whole app is behind a pattern/password (APP_PATTERN / APP_PASSWORD). */
   appLock: boolean;
   demo: boolean;
+  /** A VS Code window with the Antigravity extension is open, so its sessions are live. */
+  antigravity: boolean;
 }
 
 /** A one-pinch reply. `label` is shown on the chip, `text` is what Claude receives. */
@@ -157,7 +159,8 @@ export interface StatusReport {
 // ---------- client → relay ----------
 export type ClientMsg =
   /** repo '' = a one-off chat with no repo (connectors available). */
-  | { t: 'session.start'; repo: string; prompt: string; name?: string }
+  /** agent: who runs it (default claude). Antigravity sessions run in the repo folder itself, no worktree. */
+  | { t: 'session.start'; repo: string; prompt: string; name?: string; agent?: 'claude' | 'antigravity' }
   | { t: 'session.send'; id: string; text: string }
   | { t: 'session.stop'; id: string }
   /** Open this session on the laptop (VS Code tab or terminal), freshly loaded. */

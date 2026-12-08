@@ -13,6 +13,7 @@ import {
   askNotes, openSessionOnDesk, sendToSession, startSession, stopSession,
 } from './sessions.ts';
 import { cancelStatus, statusReport } from './status.ts';
+import { antigravityStart, startAntigravity } from './antigravity.ts';
 import { cleanDictation } from './dictation.ts';
 import { demoHandle, startDemo } from './demo.ts';
 import { installLink } from '../scripts/links.ts';
@@ -258,6 +259,7 @@ async function handle(ws: WebSocket, msg: ClientMsg) {
 
   switch (msg.t) {
     case 'session.start':
+      if (msg.agent === 'antigravity') return void (await antigravityStart(msg.repo, msg.prompt));
       if (!config.claudeAvailable) throw new Error('Claude is not configured on the relay (see relay/.env)');
       await startSession(msg.repo, msg.prompt, msg.name);
       return;
@@ -320,6 +322,7 @@ if (config.demo) {
   restoreSessions();
   seedExternal();
   startDeskWatch();
+  startAntigravity();
   setInterval(seedExternal, 2 * 60_000);
   state.integrations.totp = totpEnabled();
   setInterval(() => {

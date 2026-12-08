@@ -24,7 +24,7 @@ register('home', {
         <span class="s ellipsis" style="font-size:13px">${sub}</span>
       </button>`;
 
-    const label = `<div class="row" style="gap:8px">${icon('claude', 18, C.orange)}<span style="color:${C.orange};font-weight:700">claude</span>
+    const label = `<div class="row" style="gap:8px">${icon('claude', 18, C.orange)}<span style="color:${C.orange};font-weight:700">agents</span>
       <span class="small"><b class="n v">${sessions.length}</b> <span class="v">sessions</span> · <b class="n g">${running}</b> <span class="g">running</span> · <b class="n ${asks ? 'o' : 'muted'}">${asks}</b> <span class="${asks ? 'o' : 'muted'}">waiting on you</span></span></div>`;
 
     const h = s?.host;

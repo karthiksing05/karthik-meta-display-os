@@ -10,7 +10,7 @@ import { clearComposer, composerBox, composerButtons, mountComposer } from './co
 type Target =
   | { kind: 'ask'; target: string; title: string }
   | { kind: 'session'; id: string; title: string }
-  | { kind: 'new'; repo: string; title: string }
+  | { kind: 'new'; repo: string; title: string; agent?: 'claude' | 'antigravity' }
   | { kind: 'answer'; questionId: string; question: string; title: string }
   /** The notes tile: goes to the one notes session (Apple Notes); dictation starts right away. */
   | { kind: 'notes'; title: string; auto?: number };
@@ -29,7 +29,7 @@ function deliver(p: Target, text: string) {
       send({ t: 'session.send', id: p.id, text });
       break;
     case 'new':
-      send({ t: 'session.start', repo: p.repo, prompt: text });
+      send({ t: 'session.start', repo: p.repo, prompt: text, agent: p.agent });
       open = false;
       replace('sessions');
       return;

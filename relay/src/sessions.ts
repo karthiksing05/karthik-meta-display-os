@@ -14,6 +14,7 @@ import { decide, previewFor, ruleFor, titleFor } from './approvals.ts';
 import { CHAT_PROMPT, glassesMcp, GLASSES_PROMPT, WORKTREE_NOTE } from './glassesMcp.ts';
 import { NOTES_PROMPT, notesDir, notesMcp } from './notes.ts';
 import { deskOf, onDeskChange, openOnDesk } from './desk.ts';
+import { antigravityDecide, antigravityList, antigravitySend, antigravityStop, isAg, onAntigravityChange } from './antigravity.ts';
 import { externalAnswer, externalDecide, externalList, externalSend, forgetExternal } from './external.ts';
 
 const run = promisify(execFile);
@@ -154,7 +155,7 @@ function persist() {
 }
 
 export function publish() {
-  state.sessions = [...[...live.values()].map((l) => l.info), ...externalList()].sort((a, b) => b.lastActivity - a.lastActivity);
+  state.sessions = [...[...live.values()].map((l) => l.info), ...externalList(), ...antigravityList()].sort((a, b) => b.lastActivity - a.lastActivity);
   for (const s of state.sessions) {
     const d = deskOf(s.id);
     if (d) s.desk = d;
@@ -163,6 +164,7 @@ export function publish() {
   hub.changed();
 }
 onDeskChange(publish);
+onAntigravityChange(publish);
 
 /** Claude session IDs the relay runs itself (so hooks from them are ignored). */
 /** The saved Claude conversation behind a lens session (for a read-only status fork), if there is one yet. */
@@ -479,6 +481,7 @@ function askQuestion(
 // ---------- commands from the glasses ----------
 
 export function decideApproval(id: string, decision: 'allow' | 'deny' | 'always') {
+  if (isAg(id)) return antigravityDecide(id, decision);
   if (externalDecide(id, decision)) return;
   const resolve = pendingApprovals.get(id);
   const a = state.approvals.find((x) => x.id === id);
@@ -496,6 +499,7 @@ export function answerQuestion(id: string, answers: Record<string, string>) {
 }
 
 export function sendToSession(id: string, text: string) {
+  if (isAg(id)) return antigravitySend(id, text);
   const l = live.get(id);
   if (!l) return externalSend(id, text);
   log(l, 'you', text);
@@ -601,10 +605,12 @@ export async function openSessionOnDesk(id: string): Promise<string> {
 }
 
 export async function interruptSession(id: string) {
+  if (isAg(id)) return antigravityStop(id);
   await live.get(id)?.q?.interrupt().catch(() => undefined);
 }
 
 export function stopSession(id: string) {
+  if (isAg(id)) return antigravityStop(id);
   const l = live.get(id);
   if (!l) return;
   l.inbox?.close();
@@ -629,7 +635,7 @@ export function askAll(target: 'all' | string, text: string) {
 }
 
 export function allSessions() {
-  return [...[...live.values()].map((l) => l.info), ...externalList()];
+  return [...[...live.values()].map((l) => l.info), ...externalList(), ...antigravityList()];
 }
 
 /**

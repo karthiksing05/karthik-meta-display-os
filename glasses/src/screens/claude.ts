@@ -243,7 +243,7 @@ const GROUPS: [string, (x: SessionInfo, asks: Set<string>) => boolean][] = [
 ];
 
 function tags(x: SessionInfo) {
-  return `${x.host ? `<span class="src o">${esc(x.host)}</span>` : x.source === 'external' ? '<span class="src c">ext</span>' : ''}${x.notes ? '<span class="src c">notes</span>' : x.kind === 'chat' ? '<span class="src v">chat</span>' : ''}${
+  return `${x.source === 'antigravity' ? '<span class="src v">agy</span>' : x.host ? `<span class="src o">${esc(x.host)}</span>` : x.source === 'external' ? '<span class="src c">ext</span>' : ''}${x.notes ? '<span class="src c">notes</span>' : x.kind === 'chat' ? '<span class="src v">chat</span>' : ''}${
     x.desk ? `<span class="src g">${x.desk === 'vscode' ? 'vs code' : 'term'}</span>` : ''
   }`;
 }
@@ -357,7 +357,7 @@ register('session', {
         ${asked ? btn('answer', 'answer question', { cls: 'primary', icon: 'ask', def: !pending }) : ''}
         ${replying ? '' : replyBox(x, ext && busy ? 'dictate · after this step' : 'dictate', !pending && !asked)}
         ${btn('history', 'conversation', { icon: 'comms' })}
-        ${busy ? '' : btn('desk', x.desk ? `${x.desk === 'vscode' ? 'vs code' : 'terminal'} ↗` : 'open on laptop', { icon: 'laptop' })}
+        ${busy || x.source === 'antigravity' ? '' : btn('desk', x.desk ? `${x.desk === 'vscode' ? 'vs code' : 'terminal'} ↗` : 'open on laptop', { icon: 'laptop' })}
       </div>
       ${replying ? replyBox(x, '') : ''}
       ${
@@ -375,7 +375,7 @@ register('session', {
           : ''
       }
       <div class="btns">
-        ${!ext && x.status === 'running' ? btn('interrupt', 'pause', { icon: 'pause' }) : ''}
+        ${!ext && x.source !== 'antigravity' && x.status === 'running' ? btn('interrupt', 'pause', { icon: 'pause' }) : ''}
         ${!ext && busy ? btn('stop', 'stop', { icon: 'stop' }) : ''}
         ${!busy && !pending && !asked && !x.notes ? btn('clear', 'clear from list', { icon: 'x' }) : ''}
       </div>
@@ -427,7 +427,9 @@ function foldedRows(x: SessionInfo) {
   }
   return rows.slice(-40);
 }
-const ROLE_CLS: Record<string, string> = { you: 'p', claude: 'c', tool: 'muted', steps: 'muted', system: 'o' };
+const ROLE_CLS: Record<string, string> = { you: 'p', claude: 'c', agy: 'c', tool: 'muted', steps: 'muted', system: 'o' };
+/** Who's talking: an Antigravity session's replies are labelled agy, not claude. */
+const speaker = (x: SessionInfo, role: string) => (role === 'claude' && x.source === 'antigravity' ? 'agy' : role);
 const roleColor = (r: string) => ({ you: C.pink, claude: C.cyan, tool: C.green, system: C.orange })[r] ?? C.cm;
 
 /** Context window use: a small bar, the percentage, and the window size (green, orange past 60%, pink past 80%). */
@@ -453,7 +455,7 @@ function liveFeed(x: SessionInfo, busy: boolean) {
     .map((r) => {
       const f = fresh(scope, r.k, r.text);
       const steps = r.role === 'tool' ? r.text.split(' · ') : [];
-      const who = r.role === 'tool' ? `steps <span class="v">${steps.length}</span>` : r.role;
+      const who = r.role === 'tool' ? `steps <span class="v">${steps.length}</span>` : speaker(x, r.role);
       const body =
         r.role === 'tool'
           ? `<span class="tx ellipsis muted">${esc(steps[steps.length - 1])}</span>`
@@ -485,7 +487,7 @@ register('transcript', {
       .map((r) => ({ r, f: fresh(scope, r.k, r.text) }))
       .map(
         ({ r, f }, i, all) => `<button class="item msg ${f.cls}" style="--fc:${roleColor(r.role)};${f.style}" data-f="m:${i}" ${i === all.length - 1 && !replying ? 'data-default' : ''}>
-          <span class="grow"><span class="row small"><span class="${ROLE_CLS[r.role] ?? ''}">${r.role === 'tool' ? 'steps' : r.role}</span><span class="grow"></span><span class="muted">${ago(r.at)}</span></span>
+          <span class="grow"><span class="row small"><span class="${ROLE_CLS[r.role] ?? ''}">${r.role === 'tool' ? 'steps' : speaker(x, r.role)}</span><span class="grow"></span><span class="muted">${ago(r.at)}</span></span>
           ${r.role === 'tool' ? `<span class="small muted clamp2" style="display:block">${esc(r.text)}</span>` : `<span style="display:block">${md(r.text)}</span>`}</span>
         </button>`,
       )
@@ -518,7 +520,7 @@ register('transcript', {
       const r = rows[Number(i)];
       if (!r) return;
       const tool = r.role === 'tool';
-      go('message', { title: x.name, role: tool ? 'steps' : r.role, at: r.at, text: tool ? r.text.split(' · ').join('\n') : r.text });
+      go('message', { title: x.name, role: tool ? 'steps' : speaker(x, r.role), at: r.at, text: tool ? r.text.split(' · ').join('\n') : r.text });
     });
     mountReply(root, x, id);
   },
@@ -549,13 +551,25 @@ register('message', {
 });
 
 // ---------------- New session: a chat, or pick a repo; then dictate the task ----------------
+/** Who runs a new session: Claude (default) or Antigravity (when a VS Code window with it is open). */
+let agent: 'claude' | 'antigravity' = 'claude';
 register('newSession', {
   render() {
     const repos = store.state?.repos ?? [];
+    const ag = Boolean(store.state?.integrations.antigravity);
+    if (!ag) agent = 'claude';
+    const pick = ag
+      ? `<div class="btns">${btn('agent:claude', 'claude', { cls: agent === 'claude' ? 'chip primary' : 'chip', icon: 'claude' })}${btn('agent:antigravity', 'antigravity', { cls: agent === 'antigravity' ? 'chip primary' : 'chip', icon: 'bolt' })}</div>`
+      : '';
     return `${header('new', C.pink)}
     <main class="scroll">
-      <button class="item" data-f="chat" data-default>${icon('ask', 20, C.purple)}<span class="grow"><span class="y" style="display:block">chat with claude</span><span class="small muted">no repo · gmail, calendar, drive and your other connectors</span></span></button>
-      <div class="label">code · pick a repo (recent first) · gets its own branch and worktree</div>
+      ${pick}
+      ${
+        agent === 'claude'
+          ? `<button class="item" data-f="chat" data-default>${icon('ask', 20, C.purple)}<span class="grow"><span class="y" style="display:block">chat with claude</span><span class="small muted">no repo · gmail, calendar, drive and your other connectors</span></span></button>
+      <div class="label">code · pick a repo (recent first) · gets its own branch and worktree</div>`
+          : '<div class="label">antigravity · pick a repo (recent first) · works in the folder itself, shows up in VS Code</div>'
+      }
       <div class="list">${
         repos.map((r) => `<button class="item" data-f="r:${esc(r)}">${icon('sessions', 20, C.cyan)}<span class="y ellipsis">${esc(r)}</span></button>`).join('') ||
         '<div class="muted">No repos found in REPOS_DIR on the relay.</div>'
@@ -565,7 +579,11 @@ register('newSession', {
   },
   mount(root) {
     on(root, 'chat', () => replace('compose', { kind: 'new', repo: '', title: 'chat with claude' }));
-    onEach(root, 'r:', (repo) => replace('compose', { kind: 'new', repo, title: `new · ${repo.split('/').pop()}` }));
+    onEach(root, 'r:', (repo) => replace('compose', { kind: 'new', repo, agent, title: `${agent === 'antigravity' ? 'agy' : 'new'} · ${repo.split('/').pop()}` }));
+    onEach(root, 'agent:', (a) => {
+      agent = a === 'antigravity' ? 'antigravity' : 'claude';
+      store.emit();
+    });
   },
 });
 
